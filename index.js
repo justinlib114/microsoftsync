@@ -1,5 +1,4 @@
 const express = require('express');
-const cron = require('node-cron');
 const { startOrJoin, getJob, publicStatus } = require('./lib/sync-jobs');
 const path = require('path');
 const {
