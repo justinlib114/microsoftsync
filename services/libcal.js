@@ -1,6 +1,7 @@
 const axios = require('axios');
 const auth = require('../lib/auth');
 const logger = require('../lib/logger');
+const { safeErrorDetails } = require('../lib/safe-errors');
 
 async function getBookings({ locationId, categoryId, days = 0 }) {
   const token = await auth.getLibCalToken();
@@ -18,10 +19,10 @@ async function getBookings({ locationId, categoryId, days = 0 }) {
       },
     });
 
-    logger.info('Fetched bookings from LibCal:', response.data);
+    logger.info('Fetched bookings from LibCal.', { bookingCount: Array.isArray(response.data) ? response.data.length : null });
     return response.data;
   } catch (error) {
-    logger.error(`Error fetching bookings from LibCal: ${error.message}`);
+    logger.error('Error fetching bookings from LibCal.', safeErrorDetails(error));
     throw error;
   }
 }

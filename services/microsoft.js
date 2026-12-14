@@ -1,6 +1,7 @@
 const axios = require('axios');
 const auth = require('../lib/auth');
 const logger = require('../lib/logger');
+const { safeErrorDetails } = require('../lib/safe-errors');
 
 function getUserPrincipalName(email) {
   const emailPrefix = email.split('@')[0];
@@ -19,7 +20,7 @@ async function getUserByName(firstName, lastName) {
     );
     return response.data.value.length > 0 ? response.data.value[0] : null;
   } catch (error) {
-    logger.error(`Error fetching user by name (${displayName}): ${error.message}`);
+    logger.error('Microsoft account lookup failed.', safeErrorDetails(error));
     throw error;
   }
 }
@@ -47,10 +48,10 @@ async function createUser(email, firstName, lastName) {
         'Content-Type': 'application/json',
       },
     });
-    logger.info(`User created in Azure AD: ${response.data.displayName} (${userPrincipalName})`);
+    logger.info('Microsoft account created.');
     return response.data;
   } catch (error) {
-    logger.error(`Error creating user ${email}: ${error.response?.data?.error?.message || error.message}`);
+    logger.error('Microsoft account creation failed.', safeErrorDetails(error));
     throw error;
   }
 }
@@ -73,8 +74,8 @@ async function ensureLicenseWithDisabledPlans(userId, skuId, disabledPlans, prod
     const desiredStr = JSON.stringify(desiredDisabled);
 
     if (existing && currentStr === desiredStr) {
-      logger.info(`User ${displayName} already has ${productName} with correct disabled plans. Skipping.`);
-      return;
+      logger.info('Microsoft license already configured.');
+      return 'already_configured';
     }
 
     await axios.post(
@@ -88,11 +89,10 @@ async function ensureLicenseWithDisabledPlans(userId, skuId, disabledPlans, prod
       }
     );
 
-    logger.info(
-      `${existing ? 'Updated' : 'Assigned'} license (${productName}) for ${displayName} (${userId})`
-    );
+    logger.info(existing ? 'Microsoft license updated.' : 'Microsoft license assigned.');
+    return existing ? 'updated' : 'assigned';
   } catch (error) {
-    logger.error(`Failed to assign/update license for user ${userId}: ${error.message}`);
+    logger.error('Microsoft license assignment or update failed.', safeErrorDetails(error));
     throw error;
   }
 }
@@ -121,9 +121,9 @@ async function revokeMicrosoftLicense(userId, skuId) {
       }
     );
 
-    logger.info(`Revoked license (SKU: ${skuId}) from ${displayName} (${userId})`);
+    logger.info('Microsoft license revoked.');
   } catch (error) {
-    logger.error(`Failed to revoke Microsoft license for user ID ${userId}: ${error.message}`);
+    logger.error('Microsoft license revocation failed.', safeErrorDetails(error));
     throw error;
   }
 }
@@ -132,7 +132,7 @@ async function getUsersWithLicense(skuId) {
   const token = await auth.getMicrosoftToken();
 
   try {
-    const response = await axios.get('https://graph.microsoft.com/v1.0/users?$select=id,displayName,assignedLicenses', {
+    const response = await axios.get('https://graph.microsoft.com/v1.0/users?$select=id,displayName,userPrincipalName,assignedLicenses', {
       headers: { Authorization: `Bearer ${token}` },
     });
 
@@ -140,10 +140,10 @@ async function getUsersWithLicense(skuId) {
       (user) => Array.isArray(user.assignedLicenses) && user.assignedLicenses.some((license) => license.skuId === skuId)
     );
 
-    logger.info(`Fetched ${usersWithLicense.length} users with SKU ${skuId}`);
+    logger.info('Fetched Microsoft licensed users.', { userCount: usersWithLicense.length });
     return usersWithLicense;
   } catch (error) {
-    logger.error(`Error fetching users with license SKU ${skuId}: ${error.message}`);
+    logger.error('Microsoft licensed-user lookup failed.', safeErrorDetails(error));
     throw error;
   }
 }
