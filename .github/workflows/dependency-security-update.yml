@@ -35,7 +35,7 @@ jobs:
 
       - name: Apply targeted dependency fixes
         run: |
-          npm install --save-exact nodemailer@10.6.7 qs@6
+          npm install --save-exact nodemailer@10.6.7 qs@6 node-cron@4.6.0
           # Do not force unrelated major-version upgrades. The final audit below
           # determines whether the resolved dependency tree is safe to deploy.
           npm audit fix || echo 'Audit fix returned a nonzero status; checking the resulting tree below.'
