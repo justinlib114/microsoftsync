@@ -9,6 +9,7 @@ const {
 } = require('./services/microsoft');
 const auth = require('./lib/auth');
 const logger = require('./lib/logger');
+const { safeErrorDetails } = require('./lib/safe-errors');
 const axios = require('axios');
 
 const app = express();
@@ -72,11 +73,7 @@ app.get('/microsoft/skus', async (req, res) => {
 
     res.json(response.data);
   } catch (error) {
-    logger.error(
-      'Error fetching Microsoft SKUs:',
-      error.response?.data || error.message,
-      error
-    );
+    logger.error('Error fetching Microsoft SKUs.', safeErrorDetails(error));
     res.status(500).send('Failed to fetch Microsoft SKUs.');
   }
 });
